@@ -5,19 +5,47 @@ on: [push]
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: free60/libxenon:latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Compile with LibXenon Docker
+      - uses: actions/checkout@v5
+
+      - name: Setup environment
         run: |
-          docker run --rm -v ${{ github.workspace }}:/app \
-            -e DEVKITXENON=/usr/local/xenon \
-            -e PATH="/usr/local/xenon/bin:/usr/local/xenon/usr/bin:$PATH" \
-            free60/libxenon:latest \
-            bash -c "cd /app && make"
-      - name: Upload ELF artifact
+          echo "DEVKITXENON=/usr/local/xenon" >> $GITHUB_ENV
+          echo "/usr/local/xenon/bin" >> $GITHUB_PATH
+          echo "/usr/local/xenon/usr/bin" >> $GITHUB_PATH
+
+      - name: Check environment
+        run: |
+          echo "=== xenon-gcc ==="
+          which xenon-gcc || ls /usr/local/xenon/bin/
+          echo "=== app.lds ==="
+          ls /usr/local/xenon/app.lds 2>&1 || find /usr/local/xenon -name "*.lds" 2>/dev/null
+
+      - name: Generate Makefile with proper TABs
+        run: |
+          rm -f Makefile
+          printf 'DEVKITXENON ?= /usr/local/xenon\n' > Makefile
+          printf 'XENON_GCC := $(DEVKITXENON)/bin/xenon-gcc\n\n' >> Makefile
+          printf 'CFLAGS := -mcpu=cell -m32 -O2 -Wall -I$(DEVKITXENON)/xenon/include -I$(DEVKITXENON)/usr/include\n' >> Makefile
+          printf 'LDFLAGS := -mcpu=cell -m32 -L$(DEVKITXENON)/usr/lib -T$(DEVKITXENON)/app.lds -lxenon\n\n' >> Makefile
+          printf 'all: hello.elf\n\n' >> Makefile
+          printf 'hello.elf: source/hello.c\n' >> Makefile
+          printf '\t$(XENON_GCC) $(CFLAGS) -o $@ $< $(LDFLAGS)\n\n' >> Makefile
+          printf 'clean:\n' >> Makefile
+          printf '\trm -f hello.elf\n\n' >> Makefile
+          printf '.PHONY: all clean\n' >> Makefile
+
+      - name: Show Makefile (TABs shown as ^I)
+        run: cat -A Makefile
+
+      - name: Build
+        run: make
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: hello-elf
           path: |
             hello.elf
-            hello.elf32
