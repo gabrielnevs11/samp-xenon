@@ -15,16 +15,13 @@ jobs:
           printf 'DEVKITXENON := /usr/local/xenon\n' > Makefile
           printf 'XENON_GCC := $(DEVKITXENON)/bin/xenon-gcc\n\n' >> Makefile
           printf 'CFLAGS := -mcpu=cell -m32 -O2 -Wall -I$(DEVKITXENON)/xenon/include -I$(DEVKITXENON)/usr/include\n' >> Makefile
-          printf 'LDFLAGS := -mcpu=cell -m32 -L$(DEVKITXENON)/usr/lib -T$(DEVKITXENON)/app.lds -lxenon\n\n' >> Makefile
+          printf 'LDFLAGS := -mcpu=cell -m32 -nostdlib -L$(DEVKITXENON)/xenon/lib/32 -L$(DEVKITXENON)/usr/lib -T$(DEVKITXENON)/app.lds -lxenon -lgcc\n\n' >> Makefile
           printf 'all: hello.elf\n\n' >> Makefile
           printf 'hello.elf: source/hello.c\n' >> Makefile
           printf '\t$(XENON_GCC) $(CFLAGS) -o $@ $< $(LDFLAGS)\n\n' >> Makefile
           printf 'clean:\n' >> Makefile
           printf '\trm -f hello.elf\n\n' >> Makefile
           printf '.PHONY: all clean\n' >> Makefile
-
-      - name: "Verificar Makefile (TABs visíveis como ^I)"
-        run: cat -A Makefile
 
       - name: "Build"
         run: make
