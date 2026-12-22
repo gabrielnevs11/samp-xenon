@@ -1,103 +1,41 @@
-name: Diagnostico LibXenon
+name: Build Xbox 360 ELF
 
 on: [push, workflow_dispatch]
 
 jobs:
-  diag:
+  build:
     runs-on: ubuntu-latest
     container:
       image: free60/libxenon:latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: "D1: Estructura do repo"
+      - name: "Gerar Makefile com TAB real"
         run: |
-          echo "=== ARQUIVOS NA RAIZ ==="
-          ls -la
-          echo "=== source/ ==="
-          ls -la source/ 2>&1
+          printf 'DEVKITXENON := /usr/local/xenon\n' > Makefile
+          printf 'XENON_GCC := $(DEVKITXENON)/bin/xenon-gcc\n\n' >> Makefile
+          printf 'CFLAGS := -mcpu=cell -m32 -O2 -Wall -I$(DEVKITXENON)/xenon/include -I$(DEVKITXENON)/usr/include\n' >> Makefile
+          printf 'LDFLAGS := -mcpu=cell -m32 -L$(DEVKITXENON)/usr/lib -T$(DEVKITXENON)/app.lds -lxenon\n\n' >> Makefile
+          printf 'all: hello.elf\n\n' >> Makefile
+          printf 'hello.elf: source/hello.c\n' >> Makefile
+          printf '\t$(XENON_GCC) $(CFLAGS) -o $@ $< $(LDFLAGS)\n\n' >> Makefile
+          printf 'clean:\n' >> Makefile
+          printf '\trm -f hello.elf\n\n' >> Makefile
+          printf '.PHONY: all clean\n' >> Makefile
 
-      - name: "D2: Ambiente"
-        run: |
-          echo "=== DEVKITXENON ==="
-          echo "DEVKITXENON=$DEVKITXENON"
-          echo "=== PATH ==="
-          echo "$PATH"
-          echo "=== ONDE ESTA xenon-gcc ==="
-          which xenon-gcc 2>&1 || ls /usr/local/xenon/bin/ 2>&1
+      - name: "Verificar Makefile (TABs visíveis como ^I)"
+        run: cat -A Makefile
 
-      - name: "D3: Versao do compilador"
-        run: |
-          xenon-gcc --version 2>&1 || true
+      - name: "Build"
+        run: make
 
-      - name: "D4: Estrutura /usr/local/xenon"
+      - name: "Verificar ELF"
         run: |
-          echo "=== RAIZ ==="
-          ls -la /usr/local/xenon/ 2>&1
-          echo "=== Binarios ==="
-          ls -la /usr/local/xenon/bin/ 2>&1
-          echo "=== Includes ==="
-          ls /usr/local/xenon/usr/include/ 2>&1 | head -20
-          echo "=== Lib ==="
-          ls -la /usr/local/xenon/usr/lib/ 2>&1
+          ls -la hello.elf
+          file hello.elf
 
-      - name: "D5: Bibliotecas 32 vs 64 bits"
-        run: |
-          echo "=== file libxenon.a ==="
-          file /usr/local/xenon/usr/lib/libxenon.a 2>&1 || true
-          echo "=== onde existem outros libxenon ==="
-          find /usr/local/xenon -name "libxenon*" 2>/dev/null
-          echo "=== file em cada um ==="
-          for f in $(find /usr/local/xenon -name "libxenon*" 2>/dev/null); do
-            echo "--- $f ---"
-            file "$f" 2>&1 || true
-          done
-
-      - name: "D6: Onde esta o app.lds"
-        run: |
-          echo "=== procurando app.lds ==="
-          find /usr/local/xenon -name "*.lds" 2>/dev/null
-          echo "=== procurando rules ==="
-          find /usr/local/xenon -name "rules" 2>/dev/null
-
-      - name: "D7: Compilar hello.c manualmente"
-        run: |
-          echo "=== compilando manualmente ==="
-          xenon-gcc -mcpu=cell -m32 -O2 -c source/hello.c -o /tmp/hello.o \
-            -I/usr/local/xenon/xenon/include -I/usr/local/xenon/usr/include 2>&1 || true
-          echo "=== file hello.o ==="
-          file /tmp/hello.o 2>&1 || true
-
-      - name: "D8: Linkar manualmente (COM app.lds)"
-        run: |
-          APP_LDS=$(find /usr/local/xenon -name "app.lds" 2>/dev/null | head -1)
-          echo "APP_LDS encontrado em: $APP_LDS"
-          if [ -n "$APP_LDS" ]; then
-            xenon-gcc -mcpu=cell -m32 /tmp/hello.o -o /tmp/test.elf \
-              -L/usr/local/xenon/usr/lib -T"$APP_LDS" -lxenon 2>&1 || true
-            echo "=== file test.elf ==="
-            file /tmp/test.elf 2>&1 || true
-            echo "=== tamanho ==="
-            ls -la /tmp/test.elf 2>&1 || true
-          else
-            echo "app.lds NAO ENCONTRADO"
-          fi
-
-      - name: "D9: Linkar manualmente (SEM app.lds)"
-        run: |
-          xenon-gcc -mcpu=cell -m32 /tmp/hello.o -o /tmp/test2.elf \
-            -L/usr/local/xenon/usr/lib -lxenon 2>&1 || true
-          echo "=== file test2.elf ==="
-          file /tmp/test2.elf 2>&1 || true
-
-      - name: "D10: Mostra o Makefile atual (TABs como ^I)"
-        run: |
-          echo "=== Makefile no repo ==="
-          cat -A Makefile 2>&1 || echo "Makefile nao existe"
-
-      - name: "D11: Roda o make do repo"
-        run: |
-          echo "=== make ==="
-          make 2>&1 || true
-          echo "=== arquivos gerados ==="
-          ls -la *.elf* 2>&1 || true
+      - name: "Upload"
+        uses: actions/upload-artifact@v4
+        with:
+          name: hello-elf
+          path: hello.elf
