@@ -15,8 +15,12 @@ jobs:
           run: |
             cd /app
             make
-      - name: Upload XEX artifact
+            echo "=== Arquivos gerados ==="
+            ls -la /app
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: hello-xex
-          path: "*.xex"
+          name: hello-build
+          path: |
+            *.elf
+            *.xex
