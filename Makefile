@@ -1,17 +1,76 @@
-DEVKITXENON ?= /usr/local/xenon
-XENON_GCC = $(DEVKITXENON)/bin/xenon-gcc
-
-CFLAGS = -mcpu=cell -m32 -O2 -Wall -I$(DEVKITXENON)/xenon/include -I$(DEVKITXENON)/usr/include
-LDFLAGS = -mcpu=cell -m32 -L$(DEVKITXENON)/usr/lib -T$(DEVKITXENON)/app.lds -lxenon
-
-.RECIPEPREFIX = >
-
-all: hello.elf
-
-hello.elf: hello.c
-> $(XENON_GCC) $(CFLAGS) -o $@ $< $(LDFLAGS)
-
+#-------------------------------------------------------------------------------
+# Clear the implicit built in rules
+#-------------------------------------------------------------------------------
+.SUFFIXES:
+#-------------------------------------------------------------------------------
+ifeq ($(strip $(DEVKITXENON)),)
+$(error "Please set DEVKITXENON in your environment. export DEVKITXENON=devkitXenon")
+endif
+include $(DEVKITXENON)/rules
+#-------------------------------------------------------------------------------
+TARGET := hello
+BUILD := build
+SOURCES := source
+DATA := data
+INCLUDES :=
+#-------------------------------------------------------------------------------
+CFLAGS = -g -O2 -Wall $(MACHDEP) $(INCLUDE)
+CXXFLAGS = $(CFLAGS)
+LDFLAGS = -g $(MACHDEP) -Wl,--gc-sections -Wl,-Map,$(notdir $@).map
+#-------------------------------------------------------------------------------
+LIBS := -lxenon -lm
+#-------------------------------------------------------------------------------
+LIBDIRS :=
+#-------------------------------------------------------------------------------
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+#-------------------------------------------------------------------------------
+export OUTPUT := $(CURDIR)/$(TARGET)
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
+$(foreach dir,$(DATA),$(CURDIR)/$(dir))
+export DEPSDIR := $(CURDIR)/$(BUILD)
+#-------------------------------------------------------------------------------
+CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+sFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+SFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.S)))
+BINFILES := $(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.*)))
+#-------------------------------------------------------------------------------
+ifeq ($(strip $(CPPFILES)),)
+export LD := $(CC)
+else
+export LD := $(CXX)
+endif
+export OFILES := $(addsuffix .o,$(BINFILES)) \
+$(CPPFILES:.cpp=.o) $(CFILES:.c=.o) \
+$(sFILES:.s=.o) $(SFILES:.S=.o)
+#-------------------------------------------------------------------------------
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+$(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+-I$(CURDIR)/$(BUILD) \
+-I$(LIBXENON_INC)
+#-------------------------------------------------------------------------------
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib) \
+-L$(LIBXENON_LIB)
+export OUTPUT := $(CURDIR)/$(TARGET)
+.PHONY: $(BUILD) clean
+#-------------------------------------------------------------------------------
+$(BUILD):
+@[ -d $@ ] || mkdir -p $@
+@make --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+#-------------------------------------------------------------------------------
 clean:
-> rm -f hello.elf hello.xex
-
-.PHONY: all clean
+@echo clean ...
+@rm -fr $(BUILD) $(TARGET).elf32 $(TARGET).elf
+#-------------------------------------------------------------------------------
+else
+DEPENDS := $(OFILES:.o=.d)
+#-------------------------------------------------------------------------------
+$(OUTPUT).elf32: $(OFILES)
+$(OUTPUT).elf: $(OUTPUT).elf32
+#-------------------------------------------------------------------------------
+%.bin.o: %.bin
+@echo $(notdir $<)
+@$(bin2o)
+-include $(DEPENDS)
+#-------------------------------------------------------------------------------
+endif
