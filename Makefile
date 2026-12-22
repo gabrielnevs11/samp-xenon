@@ -1,22 +1,23 @@
 DEVKITXENON ?= /usr/local/xenon
 XENON_GCC = $(DEVKITXENON)/bin/xenon-gcc
 
-CFLAGS = -I$(DEVKITXENON)/xenon/include -I$(DEVKITXENON)/usr/include -O2 -Wall
-LDFLAGS = -L$(DEVKITXENON)/xenon/lib -L$(DEVKITXENON)/usr/lib -lxenon
+CFLAGS = -mcpu=cell -mtune=cell -m32 -fno-pic -mpowerpc64 -O2 -Wall \
+         -I$(DEVKITXENON)/xenon/include -I$(DEVKITXENON)/usr/include
+
+LDFLAGS = -mcpu=cell -mtune=cell -m32 -fno-pic -mpowerpc64 \
+          -L$(DEVKITXENON)/usr/lib -L$(DEVKITXENON)/xenon/lib/32 \
+          -T$(DEVKITXENON)/app.lds -u read -u _start -u exc_base
+
+LIBS = -lxenon
+
+.RECIPEPREFIX = >
 
 all: hello.elf
-	@if [ -x $(DEVKITXENON)/bin/xenon-xex ]; then \
-		$(DEVKITXENON)/bin/xenon-xex hello.elf hello.xex; \
-	elif command -v synthxex >/dev/null 2>&1; then \
-		synthxex hello.elf hello.xex; \
-	else \
-		echo "AVISO: nenhuma ferramenta XEX encontrada, só ELF gerado"; \
-	fi
 
 hello.elf: hello.c
-	$(XENON_GCC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+> $(XENON_GCC) $(CFLAGS) -o $@ $< $(LDFLAGS) $(LIBS)
 
 clean:
-	rm -f hello.elf hello.xex
+> rm -f hello.elf hello.xex
 
 .PHONY: all clean
