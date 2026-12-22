@@ -1,0 +1,22 @@
+name: Build Xbox 360 XEX
+
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with LibXenon Docker
+        uses: addnab/docker-run-action@v3
+        with:
+          image: free60/libxenon:latest
+          options: -v ${{ github.workspace }}:/app
+          run: |
+            cd /app
+            make
+      - name: Upload XEX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hello-xex
+          path: "*.xex"
