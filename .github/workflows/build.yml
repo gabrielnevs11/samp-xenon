@@ -1,4 +1,4 @@
-name: Build Xbox 360 XEX
+name: Build Xbox 360 ELF
 
 on: [push]
 
@@ -15,12 +15,10 @@ jobs:
           run: |
             cd /app
             make
-            echo "=== Arquivos gerados ==="
-            ls -la /app
-      - name: Upload artifacts
+      - name: Upload ELF artifact
         uses: actions/upload-artifact@v4
         with:
-          name: hello-build
+          name: hello-elf
           path: |
-            *.elf
-            *.xex
+            hello.elf32
+            hello.elf
